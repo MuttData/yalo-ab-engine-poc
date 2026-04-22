@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yalo A/B Testing Platform</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --primary: #0046FF;
+      --primary-dk: #003ACC;
+      --primary-lt: #EEF2FF;
+      --indigo: #4F46E5;
+      --indigo-lt: #EEF2FF;
+      --success: #059669;
+      --success-lt: #ECFDF5;
+      --success-bd: #6EE7B7;
+      --warn: #D97706;
+      --warn-lt: #FFFBEB;
+      --warn-bd: #FDE68A;
+      --danger: #DC2626;
+      --danger-lt: #FEF2F2;
+      --bg: #F1F5F9;
+      --card: #FFFFFF;
+      --text: #0F172A;
+      --sub: #64748B;
+      --border: #E2E8F0;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* ── Header ─────────────────────────────────────────── */
+    header {
+      background: #111827;
+      color: #fff; padding: .85rem 2rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    }
+    .hdr-left   { display: flex; align-items: center; gap: 1rem; }
+    .yalo-brand { display: flex; align-items: center; gap: .6rem; flex-shrink: 0; }
+    .yalo-logo  { height: 32px; width: auto; display: block; }
+    .hdr-div    { width: 1px; height: 28px; background: rgba(255,255,255,.18); flex-shrink: 0; }
+    .hdr-title  { font-size: .95rem; font-weight: 600; }
+    .hdr-sub    { font-size: .7rem; opacity: .4; margin-top: .15rem; letter-spacing: .02em; }
+    .muttdata-brand { display: flex; flex-direction: column; align-items: flex-end; gap: .3rem; flex-shrink: 0; }
+    .by-lbl     { font-size: .62rem; opacity: .4; text-transform: uppercase; letter-spacing: .09em; }
+    .muttdata-logo { height: 22px; width: auto; display: block; opacity: .9; }
+
+    /* ── Tabs ────────────────────────────────────────────── */
+    nav { background: #fff; border-bottom: 1px solid var(--border); padding: 0 2rem; display: flex; }
+    .tab-btn {
+      padding: .9rem 1.4rem; border: none; background: none; cursor: pointer;
+      font-size: .875rem; font-weight: 500; color: var(--sub);
+      border-bottom: 2.5px solid transparent; transition: color .15s, border-color .15s;
+    }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+    .tab-btn:hover:not(.active) { color: var(--text); }
+
+    main { max-width: 1080px; margin: 2rem auto; padding: 0 1.5rem; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── Cards ───────────────────────────────────────────── */
+    .card {
+      background: var(--card); border-radius: var(--radius);
+      box-shadow: var(--shadow); padding: 1.5rem;
+      border: 1px solid var(--border);
+    }
+    h2 { font-size: 1rem; font-weight: 600; margin-bottom: 1.25rem; color: var(--text); }
+
+    /* ── Forms ───────────────────────────────────────────── */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .form-group { display: flex; flex-direction: column; gap: .35rem; }
+    .form-group.full { grid-column: 1/-1; }
+    label { font-size: .72rem; font-weight: 600; color: var(--sub); text-transform: uppercase; letter-spacing: .06em; }
+    input, select {
+      padding: .55rem .75rem; border: 1px solid var(--border); border-radius: 7px;
+      font-size: .875rem; color: var(--text); background: #fff; width: 100%;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(0,70,255,.12); }
+    .hint { font-size: .75rem; color: var(--sub); margin-top: .25rem; }
+
+    /* ── Dropzone ────────────────────────────────────────── */
+    .dropzone {
+      border: 2px dashed var(--border); border-radius: var(--radius);
+      padding: 1.75rem 1rem; text-align: center; cursor: pointer;
+      transition: border-color .15s, background .15s; background: var(--bg);
+      user-select: none;
+    }
+    .dropzone:hover       { border-color: var(--primary); background: var(--primary-lt); }
+    .dropzone.dz-over     { border-color: var(--primary); background: var(--primary-lt); border-style: solid; }
+    .dropzone.dz-ok       { border-color: var(--success); background: var(--success-lt); border-style: solid; cursor: default; }
+    .dropzone.dz-err      { border-color: var(--danger);  background: var(--danger-lt);  border-style: solid; }
+    .dropzone.dz-loading  { cursor: wait; opacity: .8; }
+    .dz-icon { font-size: 1.75rem; margin-bottom: .4rem; line-height: 1; }
+    .dz-main { font-size: .9rem; font-weight: 500; }
+    .dz-sub  { font-size: .75rem; color: var(--sub); margin-top: .3rem; }
+
+    /* ── Buttons ─────────────────────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; gap: .45rem;
+      padding: .6rem 1.2rem; border-radius: 7px; border: none;
+      cursor: pointer; font-size: .875rem; font-weight: 500; transition: all .15s;
+    }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dk); }
+    .btn-ghost  { background: transparent; border: 1px solid var(--border); color: var(--sub); }
+    .btn-ghost:hover { background: var(--bg); color: var(--text); }
+    .btn-sm { padding: .3rem .7rem; font-size: .78rem; }
+
+    /* ── Badges ──────────────────────────────────────────── */
+    .badge { display: inline-flex; align-items: center; gap: .3rem; padding: .18rem .6rem; border-radius: 999px; font-size: .73rem; font-weight: 600; }
+    .badge-active  { background: #DBEAFE; color: #1D4ED8; }
+    .badge-done    { background: var(--success-lt); color: var(--success); }
+    .badge-paused  { background: var(--warn-lt); color: var(--warn); }
+    .badge-draft   { background: var(--bg); color: var(--sub); }
+
+    /* ── Dashboard summary row ───────────────────────────── */
+    .summary-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 1rem; margin-bottom: 1.5rem; }
+    .summary-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.2rem 1.5rem; display: flex; align-items: center; gap: 1rem; }
+    .summary-icon { font-size: 1.6rem; }
+    .summary-num  { font-size: 1.8rem; font-weight: 700; color: var(--primary); line-height: 1; }
+    .summary-lbl  { font-size: .78rem; color: var(--sub); margin-top: .15rem; }
+
+    /* ── Table ───────────────────────────────────────────── */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    th { text-align: left; padding: .7rem 1rem; font-size: .72rem; color: var(--sub); text-transform: uppercase; letter-spacing: .06em; border-bottom: 2px solid var(--border); white-space: nowrap; }
+    td { padding: .8rem 1rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: #FAFBFE; }
+    .mono { font-family: "SFMono-Regular", "Consolas", monospace; font-size: .78rem; color: var(--sub); }
+
+    /* ── Empty state ─────────────────────────────────────── */
+    .empty { text-align: center; padding: 3.5rem 1rem; color: var(--sub); }
+    .empty-icon { font-size: 2.5rem; margin-bottom: .75rem; opacity: .4; }
+
+    /* ── Result panels ───────────────────────────────────── */
+    .verdict {
+      border-radius: var(--radius); padding: 1.1rem 1.4rem; margin-bottom: 1.25rem;
+      display: flex; align-items: flex-start; gap: 1rem;
+    }
+    .verdict.sig     { background: var(--success-lt); border: 1px solid var(--success-bd); }
+    .verdict.not-sig { background: var(--warn-lt);    border: 1px solid var(--warn-bd);    }
+    .verdict-icon  { font-size: 1.75rem; line-height: 1; flex-shrink: 0; }
+    .verdict-title { font-size: 1rem; font-weight: 700; margin-bottom: .2rem; }
+    .verdict-desc  { font-size: .82rem; color: var(--sub); line-height: 1.5; }
+
+    .group-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem; }
+    .group-card { border-radius: var(--radius); padding: 1.1rem 1.25rem; border: 2px solid; }
+    .group-card.ctrl { border-color: var(--indigo); background: var(--indigo-lt); }
+    .group-card.trt  { border-color: var(--primary); background: var(--primary-lt); }
+    .gc-label { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin-bottom: .6rem; }
+    .group-card.ctrl .gc-label { color: var(--indigo); }
+    .group-card.trt  .gc-label { color: var(--primary); }
+    .gc-rate  { font-size: 2.2rem; font-weight: 800; line-height: 1; }
+    .group-card.ctrl .gc-rate { color: var(--indigo); }
+    .group-card.trt  .gc-rate { color: var(--primary); }
+    .gc-meta  { font-size: .78rem; color: var(--sub); margin-top: .4rem; line-height: 1.6; }
+
+    .chart-wrap { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem 1.25rem; margin-bottom: 1.25rem; height: 140px; position: relative; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: .85rem; margin-bottom: 1.25rem; }
+    .stat-box { background: var(--bg); border-radius: 8px; padding: .9rem 1rem; text-align: center; }
+    .stat-val { font-size: 1.25rem; font-weight: 700; }
+    .stat-lbl { font-size: .72rem; color: var(--sub); margin-top: .2rem; }
+
+    .lift-positive { color: var(--success); }
+    .lift-negative { color: var(--danger); }
+
+    /* ── Feedback boxes ──────────────────────────────────── */
+    .success-box { background: var(--success-lt); border: 1px solid var(--success-bd); border-radius: var(--radius); padding: 1.1rem 1.4rem; margin-top: 1.1rem; }
+    .error-box   { background: var(--danger-lt);  border: 1px solid #FECACA;           border-radius: var(--radius); padding: 1rem 1.25rem; margin-top: 1rem; color: var(--danger); font-size: .85rem; }
+
+    .id-row { display: flex; align-items: center; gap: .5rem; margin-top: .5rem; flex-wrap: wrap; }
+    .id-val { font-family: monospace; font-size: .82rem; background: #fff; padding: .3rem .7rem; border-radius: 5px; border: 1px solid var(--success-bd); flex: 1; min-width: 0; word-break: break-all; }
+
+    /* ── Spinner ─────────────────────────────────────────── */
+    .spin { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: spin .55s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .mt { margin-top: 1.25rem; }
+    .section-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; }
+
+    @media (max-width: 680px) {
+      .form-grid, .group-cards, .summary-row { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: 1fr 1fr; }
+      header { padding: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="hdr-left">
+    <div class="yalo-brand">
+      <img src="/static/yalologo.png" alt="Yalo" class="yalo-logo" />
+    </div>
+    <div class="hdr-div"></div>
+    <div>
+      <div class="hdr-title">A/B Testing Platform</div>
+      <div class="hdr-sub">Experiment · Split · Analyse</div>
+    </div>
+  </div>
+  <div class="muttdata-brand">
+    <span class="by-lbl">Built by</span>
+    <img src="/static/muttdatalogo.svg" alt="MuttData" class="muttdata-logo" />
+  </div>
+</header>
+
+<nav>
+  <button class="tab-btn active" onclick="switchTab('dashboard')">📊 Dashboard</button>
+  <button class="tab-btn"        onclick="switchTab('create')">➕ New Experiment</button>
+  <button class="tab-btn"        onclick="switchTab('execute')">▶ Execute</button>
+</nav>
+
+<main>
+
+  <!-- ══════════ DASHBOARD ══════════ -->
+  <section id="tab-dashboard" class="tab-panel active">
+    <div class="summary-row">
+      <div class="summary-card">
+        <div class="summary-icon">🧪</div>
+        <div><div class="summary-num" id="s-total">—</div><div class="summary-lbl">Total experiments</div></div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-icon">🟢</div>
+        <div><div class="summary-num" id="s-active">—</div><div class="summary-lbl">Active</div></div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-icon">✅</div>
+        <div><div class="summary-num" id="s-done">—</div><div class="summary-lbl">Done / significant</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-hdr">
+        <h2 style="margin:0">Experiments</h2>
+        <button class="btn btn-ghost btn-sm" onclick="loadDashboard()">↻ Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th><th>Description</th><th>Owner</th><th>Metric</th>
+              <th>Audience</th><th>Params A/B</th><th>Status</th><th>Latest result</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="exp-table-body">
+            <tr><td colspan="9"><div class="empty"><div class="empty-icon">⏳</div>Loading…</div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════ CREATE ══════════ -->
+  <section id="tab-create" class="tab-panel">
+    <div class="card">
+      <h2>Register a new experiment</h2>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="c-owner">Owner / Client ID</label>
+          <input id="c-owner" placeholder="yalo_client_poc" />
+        </div>
+        <div class="form-group">
+          <label for="c-metric">Metric</label>
+          <select id="c-metric">
+            <option value="conversion_rate">conversion_rate — % users with a buy action</option>
+            <option value="click_rate">click_rate — % users with a click action</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label>Audience CSV</label>
+          <div class="dropzone" id="dropzone"
+               onclick="dzClick()" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="dzDrop(event)">
+            <input type="file" id="dz-input" accept=".csv" style="display:none" onchange="dzFileChosen(event)" />
+            <input type="hidden" id="c-path" />
+
+            <div id="dz-idle">
+              <div class="dz-icon">📂</div>
+              <div class="dz-main">Arrastra tu archivo CSV aquí, o <span style="color:var(--primary)">búscalo</span></div>
+              <div class="dz-sub">Columnas requeridas: <code>user_id</code>, <code>conv_id</code></div>
+            </div>
+
+            <div id="dz-loading" style="display:none">
+              <div class="dz-icon">
+                <span class="spin" style="width:26px;height:26px;border-width:3px;border-color:rgba(0,70,255,.2);border-top-color:var(--primary)"></span>
+              </div>
+              <div class="dz-main" style="color:var(--sub)">Subiendo…</div>
+            </div>
+
+            <div id="dz-ok" style="display:none">
+              <div class="dz-icon">✅</div>
+              <div class="dz-main" id="dz-ok-name"></div>
+              <div class="dz-sub" id="dz-ok-info"></div>
+              <button class="btn btn-ghost btn-sm" style="margin-top:.6rem" onclick="dzReset(event)">Cambiar archivo</button>
+            </div>
+
+            <div id="dz-err" style="display:none">
+              <div class="dz-icon">❌</div>
+              <div class="dz-main" style="color:var(--danger)" id="dz-err-msg"></div>
+              <div class="dz-sub">Haz clic para intentar de nuevo</div>
+            </div>
+          </div>
+        </div>
+        <div class="form-group full">
+          <label for="c-descr">Description</label>
+          <input id="c-descr" placeholder="Improved prompt vs baseline — conversion rate" />
+        </div>
+        <div class="form-group">
+          <label for="c-param-a">Group A parameter (control)</label>
+          <textarea id="c-param-a" rows="3" placeholder="Text or message sent to group A users…"
+            style="padding:.55rem .75rem;border:1px solid var(--border);border-radius:7px;font-size:.875rem;color:var(--text);background:#fff;width:100%;resize:vertical;font-family:inherit;transition:border-color .15s,box-shadow .15s"
+            onfocus="this.style.outline='none';this.style.borderColor='var(--primary)';this.style.boxShadow='0 0 0 3px rgba(0,70,255,.12)'"
+            onblur="this.style.borderColor='';this.style.boxShadow=''"></textarea>
+          <span class="hint">Dejar vacío si no aplica para este experimento</span>
+        </div>
+        <div class="form-group">
+          <label for="c-param-b">Group B parameter (treatment)</label>
+          <textarea id="c-param-b" rows="3" placeholder="Text or message sent to group B users…"
+            style="padding:.55rem .75rem;border:1px solid var(--border);border-radius:7px;font-size:.875rem;color:var(--text);background:#fff;width:100%;resize:vertical;font-family:inherit;transition:border-color .15s,box-shadow .15s"
+            onfocus="this.style.outline='none';this.style.borderColor='var(--primary)';this.style.boxShadow='0 0 0 3px rgba(0,70,255,.12)'"
+            onblur="this.style.borderColor='';this.style.boxShadow=''"></textarea>
+          <span class="hint">Dejar vacío si no aplica para este experimento</span>
+        </div>
+        <div class="form-group">
+          <label for="c-nmin">Min samples per group</label>
+          <input id="c-nmin" type="number" value="100" min="1" />
+        </div>
+        <div class="form-group">
+          <label for="c-alpha">Significance level α</label>
+          <input id="c-alpha" type="number" value="0.05" step="0.01" min="0.01" max="0.2" />
+        </div>
+      </div>
+      <div style="margin-top:1.25rem">
+        <button class="btn btn-primary" id="create-btn" onclick="submitCreate()">Create experiment</button>
+      </div>
+      <div id="create-result"></div>
+    </div>
+  </section>
+
+  <!-- ══════════ EXECUTE ══════════ -->
+  <section id="tab-execute" class="tab-panel">
+    <div class="card">
+      <h2>Run statistical test</h2>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label for="e-id">Experiment ID</label>
+          <input id="e-id" placeholder="Paste experiment UUID here" />
+        </div>
+        <div class="form-group">
+          <label for="e-owner">Owner / Client ID</label>
+          <input id="e-owner" placeholder="yalo_client_poc" />
+        </div>
+        <div class="form-group">
+          <label for="e-metric">Metric</label>
+          <select id="e-metric">
+            <option value="conversion_rate">conversion_rate</option>
+            <option value="click_rate">click_rate</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:1.25rem">
+        <button class="btn btn-primary" id="exec-btn" onclick="submitExecute()">Run analysis</button>
+      </div>
+      <div id="exec-result"></div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  // ── State ────────────────────────────────────────────────
+  let rateChart = null;
+
+  // ── Dropzone ─────────────────────────────────────────────
+  function dzState(s) {
+    ['idle','loading','ok','err'].forEach(k => {
+      document.getElementById('dz-' + k).style.display = k === s ? '' : 'none';
+    });
+    const dz = document.getElementById('dropzone');
+    dz.className = 'dropzone' + ({ ok:' dz-ok', err:' dz-err', loading:' dz-loading' }[s] || '');
+  }
+
+  function dzClick() {
+    if (document.getElementById('dz-ok').style.display !== 'none') return;
+    document.getElementById('dz-input').click();
+  }
+
+  function dzReset(e) {
+    e.stopPropagation();
+    document.getElementById('c-path').value = '';
+    document.getElementById('dz-input').value = '';
+    dzState('idle');
+  }
+
+  function dzOver(e)  { e.preventDefault(); document.getElementById('dropzone').classList.add('dz-over'); }
+  function dzLeave()  { document.getElementById('dropzone').classList.remove('dz-over'); }
+
+  function dzDrop(e) {
+    e.preventDefault();
+    document.getElementById('dropzone').classList.remove('dz-over');
+    const file = e.dataTransfer.files[0];
+    if (file) dzUpload(file);
+  }
+
+  function dzFileChosen(e) {
+    const file = e.target.files[0];
+    if (file) dzUpload(file);
+  }
+
+  async function dzUpload(file) {
+    if (!file.name.endsWith('.csv')) {
+      document.getElementById('dz-err-msg').textContent = 'Solo se admiten archivos .csv';
+      dzState('err'); return;
+    }
+    dzState('loading');
+    try {
+      const text = await file.text();
+      const rows = Math.max(0, text.trim().split('\n').length - 1);
+
+      const form = new FormData();
+      form.append('file', file);
+      const res = await fetch('/upload-audience', { method: 'POST', body: form });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const { path } = await res.json();
+
+      document.getElementById('c-path').value = path;
+      document.getElementById('dz-ok-name').textContent = file.name;
+      document.getElementById('dz-ok-info').textContent =
+        `${rows.toLocaleString()} filas · guardado en ${path}`;
+      dzState('ok');
+    } catch(e) {
+      document.getElementById('dz-err-msg').textContent = 'Error al subir: ' + e.message;
+      dzState('err');
+    }
+  }
+
+  // ── Tab routing ──────────────────────────────────────────
+  function switchTab(name) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    document.querySelectorAll('.tab-btn')[['dashboard','create','execute'].indexOf(name)].classList.add('active');
+    if (name === 'dashboard') loadDashboard();
+  }
+
+  // ── Helpers ──────────────────────────────────────────────
+  const pct  = r => (r * 100).toFixed(1) + '%';
+  const fmt  = v => v == null ? '—' : v;
+  const trunc = id => id ? id.slice(0, 8) + '…' : '—';
+
+  function statusBadge(s) {
+    const cls = { ACTIVE:'badge-active', DONE:'badge-done', PAUSED:'badge-paused', DRAFT:'badge-draft' }[s] || 'badge-draft';
+    return `<span class="badge ${cls}">${s}</span>`;
+  }
+
+  function setLoading(btnId, loading) {
+    const btn = document.getElementById(btnId);
+    btn.disabled = loading;
+    btn.innerHTML = loading
+      ? '<span class="spin"></span> Running…'
+      : (btnId === 'create-btn' ? 'Create experiment' : 'Run analysis');
+  }
+
+  // ── Dashboard ─────────────────────────────────────────────
+  async function loadDashboard() {
+    const tbody = document.getElementById('exp-table-body');
+    tbody.innerHTML = `<tr><td colspan="9"><div class="empty"><div class="empty-icon">⏳</div>Loading…</div></td></tr>`;
+    try {
+      const res = await fetch('/experiments');
+      const { experiments } = await res.json();
+      updateSummary(experiments);
+      if (!experiments.length) {
+        tbody.innerHTML = `<tr><td colspan="9"><div class="empty"><div class="empty-icon">🧪</div>No experiments yet. Create one first.</div></td></tr>`;
+        return;
+      }
+      tbody.innerHTML = experiments.map(exp => {
+        const lr = exp.latest_result;
+        let resultCell = '<span style="color:var(--sub);font-size:.8rem">Not run yet</span>';
+        if (lr) {
+          const sig = lr.is_significant;
+          const icon = sig ? '✅' : '⏳';
+          resultCell = `${icon} A ${pct(lr.stat_a)} → B ${pct(lr.stat_b)}`;
+          if (sig) resultCell += ` <span style="color:var(--success);font-weight:600">(significant)</span>`;
+        }
+        const gp = exp.group_params || {};
+        const pA = gp['A'] || null;
+        const pB = gp['B'] || null;
+        const paramCell = (pA || pB)
+          ? `<span title="A: ${pA||'—'}\nB: ${pB||'—'}" style="cursor:help;font-size:.78rem">
+               <span style="color:var(--indigo);font-weight:600">A</span> ${pA ? pA.slice(0,20)+(pA.length>20?'…':'') : '<em style="color:var(--sub)">—</em>'}
+               <br><span style="color:var(--primary);font-weight:600">B</span> ${pB ? pB.slice(0,20)+(pB.length>20?'…':'') : '<em style="color:var(--sub)">—</em>'}
+             </span>`
+          : '<span style="color:var(--sub);font-size:.78rem">—</span>';
+        return `<tr>
+          <td class="mono" title="${exp.exp_id}">${trunc(exp.exp_id)}</td>
+          <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${exp.descr||''}">${exp.descr || '<em style="color:var(--sub)">—</em>'}</td>
+          <td>${exp.client_id}</td>
+          <td><code style="font-size:.78rem">${exp.metric}</code></td>
+          <td>${exp.audience_size} <span style="color:var(--sub);font-size:.78rem">(A:${(exp.group_counts||{}).A||0} B:${(exp.group_counts||{}).B||0})</span></td>
+          <td style="max-width:180px">${paramCell}</td>
+          <td>${statusBadge(exp.status)}</td>
+          <td style="font-size:.82rem">${resultCell}</td>
+          <td><button class="btn btn-ghost btn-sm" onclick="prefillExecute('${exp.exp_id}','${exp.client_id}','${exp.metric}')">▶ Execute</button></td>
+        </tr>`;
+      }).join('');
+    } catch(e) {
+      tbody.innerHTML = `<tr><td colspan="9"><div class="error-box">Failed to load: ${e.message}</div></td></tr>`;
+    }
+  }
+
+  function updateSummary(exps) {
+    document.getElementById('s-total').textContent  = exps.length;
+    document.getElementById('s-active').textContent = exps.filter(e => e.status === 'ACTIVE').length;
+    document.getElementById('s-done').textContent   = exps.filter(e => e.status === 'DONE').length;
+  }
+
+  function prefillExecute(id, owner, metric) {
+    document.getElementById('e-id').value    = id;
+    document.getElementById('e-owner').value = owner;
+    document.getElementById('e-metric').value = metric;
+    switchTab('execute');
+  }
+
+  // ── Create ────────────────────────────────────────────────
+  async function submitCreate() {
+    const owner   = document.getElementById('c-owner').value.trim();
+    const path    = document.getElementById('c-path').value.trim();
+    const metric  = document.getElementById('c-metric').value;
+    const descr   = document.getElementById('c-descr').value.trim();
+    const paramA  = document.getElementById('c-param-a').value.trim() || null;
+    const paramB  = document.getElementById('c-param-b').value.trim() || null;
+    const nmin    = parseInt(document.getElementById('c-nmin').value) || 100;
+    const alpha   = parseFloat(document.getElementById('c-alpha').value) || 0.05;
+    const out     = document.getElementById('create-result');
+
+    if (!owner) { out.innerHTML = `<div class="error-box">Owner / Client ID es requerido.</div>`; return; }
+    if (!path)  { out.innerHTML = `<div class="error-box">Sube un archivo CSV de audiencia primero.</div>`; return; }
+
+    setLoading('create-btn', true);
+    try {
+      const res  = await fetch('/new-experiment', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ experiment_owner:owner, audience_file_path:path, metric, descr, n_min_samples:nmin, alpha, param_a:paramA, param_b:paramB })
+      });
+      const data = await res.json();
+      if (data.error) { out.innerHTML = `<div class="error-box">⚠ ${data.error}</div>`; return; }
+      const e = data.experiment;
+      out.innerHTML = `
+        <div class="success-box">
+          <div style="font-weight:600;color:var(--success);margin-bottom:.4rem">✅ Experiment created successfully</div>
+          <div class="id-row">
+            <span style="font-size:.78rem;color:var(--sub);flex-shrink:0">Experiment ID</span>
+            <span class="id-val" id="created-id">${e.id}</span>
+            <button class="btn btn-ghost btn-sm" onclick="copyId()">Copy</button>
+            <button class="btn btn-primary btn-sm" onclick="prefillExecute('${e.id}','${owner}','${metric}')">▶ Execute now</button>
+          </div>
+          <div style="margin-top:.75rem;font-size:.82rem;color:var(--sub);display:grid;grid-template-columns:repeat(3,auto);gap:.5rem 1.5rem">
+            <span>👥 Total audience <strong>${e.audience_size}</strong></span>
+            <span>🅰 Group A <strong>${e.A_size}</strong> users</span>
+            <span>🅱 Group B <strong>${e.B_size}</strong> users</span>
+          </div>
+          ${paramA || paramB ? `<div style="margin-top:.75rem;display:grid;grid-template-columns:1fr 1fr;gap:.5rem;font-size:.82rem">
+            <div style="background:#fff;border:1px solid var(--success-bd);border-radius:6px;padding:.5rem .75rem">
+              <div style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--indigo);margin-bottom:.25rem">🅰 Param A</div>
+              <div style="color:var(--text);white-space:pre-wrap;word-break:break-word">${paramA || '<em style="color:var(--sub)">—</em>'}</div>
+            </div>
+            <div style="background:#fff;border:1px solid var(--success-bd);border-radius:6px;padding:.5rem .75rem">
+              <div style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--primary);margin-bottom:.25rem">🅱 Param B</div>
+              <div style="color:var(--text);white-space:pre-wrap;word-break:break-word">${paramB || '<em style="color:var(--sub)">—</em>'}</div>
+            </div>
+          </div>` : ''}
+        </div>`;
+    } catch(e) {
+      out.innerHTML = `<div class="error-box">Request failed: ${e.message}</div>`;
+    } finally { setLoading('create-btn', false); }
+  }
+
+  function copyId() {
+    const id = document.getElementById('created-id')?.textContent;
+    if (id) navigator.clipboard.writeText(id).then(() => alert('Copied!'));
+  }
+
+  // ── Execute ───────────────────────────────────────────────
+  async function submitExecute() {
+    const id     = document.getElementById('e-id').value.trim();
+    const owner  = document.getElementById('e-owner').value.trim();
+    const metric = document.getElementById('e-metric').value;
+    const out    = document.getElementById('exec-result');
+
+    if (!id || !owner) { out.innerHTML = `<div class="error-box">Experiment ID and Owner are required.</div>`; return; }
+
+    setLoading('exec-btn', true);
+    out.innerHTML = '';
+    try {
+      const res  = await fetch('/execute-experiment', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ id, owner, metric })
+      });
+      const data = await res.json();
+      if (data.error) { out.innerHTML = `<div class="error-box">⚠ ${data.error}</div>`; return; }
+      renderResults(data.results, out);
+    } catch(e) {
+      out.innerHTML = `<div class="error-box">Request failed: ${e.message}</div>`;
+    } finally { setLoading('exec-btn', false); }
+  }
+
+  function renderResults(r, container) {
+    const A = r.A_stats, B = r.B_stats;
+    const sig  = !!r.is_significant;
+    const lift = A.rate > 0 ? ((B.rate - A.rate) / A.rate * 100) : null;
+    const liftStr = lift != null
+      ? `<span class="${lift >= 0 ? 'lift-positive' : 'lift-negative'}">${lift >= 0 ? '+' : ''}${lift.toFixed(1)}%</span>`
+      : '—';
+
+    const verdictCls  = sig ? 'sig' : 'not-sig';
+    const verdictIcon = sig ? '🎉' : '⏳';
+    const verdictTitle = sig
+      ? 'Group B outperforms Group A — statistically significant'
+      : 'No significant difference yet';
+    const verdictDesc = sig
+      ? `Group B's conversion rate of <strong>${pct(B.rate)}</strong> is ${lift != null ? Math.abs(lift).toFixed(1)+'% ' : ''}${lift >= 0 ? 'higher' : 'lower'} than Group A's <strong>${pct(A.rate)}</strong>.
+         The result is statistically significant (p&nbsp;=&nbsp;${r.p_value}, α&nbsp;=&nbsp;${r.alpha}).
+         Bayesian analysis confirms P(B&nbsp;&gt;&nbsp;A)&nbsp;=&nbsp;${pct(r.prob_b_gt_a)}.`
+      : `The observed difference (A&nbsp;${pct(A.rate)} vs B&nbsp;${pct(B.rate)}) is not yet statistically significant
+         (p&nbsp;=&nbsp;${r.p_value}). Continue running the experiment to accumulate more data.`;
+
+    container.innerHTML = `
+      <div class="mt">
+        <div class="verdict ${verdictCls}">
+          <div class="verdict-icon">${verdictIcon}</div>
+          <div>
+            <div class="verdict-title">${verdictTitle}</div>
+            <div class="verdict-desc">${verdictDesc}</div>
+          </div>
+        </div>
+
+        <div class="group-cards">
+          <div class="group-card ctrl">
+            <div class="gc-label">🅰 Group A — Control</div>
+            <div class="gc-rate">${pct(A.rate)}</div>
+            <div class="gc-meta">
+              <span>${A.n.toLocaleString()} users</span>
+              <span>${A.conversions} conversions</span>
+            </div>
+          </div>
+          <div class="group-card trt">
+            <div class="gc-label">🅱 Group B — Treatment</div>
+            <div class="gc-rate">${pct(B.rate)}</div>
+            <div class="gc-meta">
+              <span>${B.n.toLocaleString()} users</span>
+              <span>${B.conversions} conversions</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="rateChart"></canvas>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-val">${fmt(r.z_score)}</div>
+            <div class="stat-lbl">z-score</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val">${fmt(r.p_value)}</div>
+            <div class="stat-lbl">p-value</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val">${pct(r.prob_b_gt_a)}</div>
+            <div class="stat-lbl">P(B &gt; A)</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val">${liftStr}</div>
+            <div class="stat-lbl">Lift</div>
+          </div>
+        </div>
+
+        <div style="font-size:.78rem;color:var(--sub)">
+          Method: ${r.method} · Significance level: α = ${r.alpha}
+          · Status: ${sig ? '<span style="color:var(--success);font-weight:600">DONE ✓</span>' : '<span style="color:var(--warn)">ACTIVE</span>'}
+        </div>
+      </div>`;
+
+    drawChart(A.rate, B.rate);
+  }
+
+  function drawChart(rateA, rateB) {
+    if (rateChart) rateChart.destroy();
+    const ctx = document.getElementById('rateChart').getContext('2d');
+    rateChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: ['Group A (Control)', 'Group B (Treatment)'],
+        datasets: [{
+          label: 'Conversion rate',
+          data: [+(rateA * 100).toFixed(2), +(rateB * 100).toFixed(2)],
+          backgroundColor: ['rgba(79,70,229,.75)', 'rgba(0,70,255,.8)'],
+          borderColor:     ['rgb(79,70,229)',      'rgb(0,70,255)'],
+          borderWidth: 1.5,
+          borderRadius: 5,
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: {
+            min: 0,
+            max: Math.max(rateA, rateB) * 100 * 1.35 || 30,
+            ticks: { callback: v => v + '%', font: { size: 11 } },
+            grid: { color: '#E2E8F0' },
+          },
+          y: { ticks: { font: { size: 11 } }, grid: { display: false } }
+        }
+      }
+    });
+  }
+
+  // ── Init ──────────────────────────────────────────────────
+  loadDashboard();
+</script>
+</body>
+</html>
