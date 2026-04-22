@@ -33,7 +33,6 @@ logger = logging.getLogger(__name__)
 from src.experiment_creator import ExperimentCreator
 from src.models import ExperimentRequest, Metric, METRIC_ACTION_MAP
 
-# ── Configuration ─────────────────────────────────────────────────────────────
 N_USERS = 100
 OWNER = "yalo_client_poc"
 AUDIENCE_CSV = "data/audience.csv"

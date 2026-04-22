@@ -6,8 +6,6 @@ Automated experimentation layer for Yalo's conversational pipeline. Registers ex
 
 ## Architecture
 
-**PoC flow** — [open interactive diagram](https://excalidraw.com/#json=h2KnBs0Rzmdj_8mkvpPkR,5nUkFo83Yylule3Cfn9d0g)
-
 **Target GCP pipeline** (from design doc):
 
 ![Pipeline con capa de experimentación](docs/next_status.png)
